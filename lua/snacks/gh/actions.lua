@@ -452,7 +452,7 @@ M.actions.gh_start_review = {
     M.run(item, {
       api = {
         endpoint = "/repos/{repo}/pulls/{number}/reviews",
-        input = { commit_id = item.headRefOid },
+        input = item.headRefOid and { commit_id = item.headRefOid } or vim.empty_dict(),
       },
       success = "Started pending review for PR #{number}",
     }, ctx)
