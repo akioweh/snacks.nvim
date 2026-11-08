@@ -32,19 +32,20 @@ local function count1()
   return vim.fn.mode():sub(1, 1) == "i" and 1 or vim.v.count1
 end
 
-function M.jump(picker, _, action)
+---@param target? snacks.picker.Item
+function M.jump(picker, _, action, target)
   ---@cast action snacks.picker.jump.Action
   -- if we're still in insert mode, stop it and schedule
   -- it to prevent issues with cursor position
   if vim.fn.mode():sub(1, 1) == "i" then
     vim.cmd.stopinsert()
     vim.schedule(function()
-      M.jump(picker, _, action)
+      M.jump(picker, _, action, target)
     end)
     return
   end
 
-  local items = picker:selected({ fallback = true })
+  local items = target and { target } or picker:selected({ fallback = true })
 
   if picker.opts.jump.close then
     picker:close()
