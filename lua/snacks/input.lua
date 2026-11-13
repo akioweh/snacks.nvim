@@ -152,7 +152,9 @@ function M.input(opts, on_confirm)
   if opts.icon_pos and (opts.icon or "") ~= "" then
     add(opts.icon, "SnacksInputIcon", opts.icon_pos)
   end
-  add(opts.prompt, "SnacksInputTitle", opts.prompt_pos)
+  if opts.prompt_pos ~= false then
+    add(opts.prompt, "SnacksInputTitle", opts.prompt_pos)
+  end
 
   if next(title) then
     table.insert(title, { " ", "SnacksInputTitle" })
