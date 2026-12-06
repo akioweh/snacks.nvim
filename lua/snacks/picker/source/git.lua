@@ -137,7 +137,7 @@ function M.log(opts, ctx)
   if opts.current_line or opts.current_file then
     local buf = ctx.filter.current_buf
     file = vim.api.nvim_buf_get_name(buf)
-    if file == "" or vim.bo[buf].buftype ~= "" then
+    if file == "" or vim.tbl_contains({ "nofile", "prompt", "quickfix", "terminal" }, vim.bo[buf].buftype) then
       Snacks.notify.warn("Current buffer has no file")
       return function() end
     end
