@@ -69,3 +69,21 @@ assert(resize_error == "" and update_error == "", resize_error .. "\n" .. update
 
 vim.api.nvim_set_current_win(surviving_win)
 assert(split_dashboard.win == surviving_win, "WinEnter did not rebind the dashboard window")
+
+local previous = open()
+local previous_updates, reopened_updates = 0, 0
+previous.on("UpdatePre", function()
+  previous_updates = previous_updates + 1
+end, previous.augroup)
+local reopened = dashboard.open({ buf = previous.buf, win = 0, sections = { { text = "reopened" } } })
+reopened.on("UpdatePre", function()
+  reopened_updates = reopened_updates + 1
+end, reopened.augroup)
+dashboard.update()
+assert(previous_updates == 0 and reopened_updates == 1, "only the latest open should handle updates for the buffer")
+
+local closed_before = closed
+vim.v.errmsg = ""
+vim.api.nvim_buf_delete(reopened.buf, { force = true })
+assert(vim.v.errmsg == "", vim.v.errmsg)
+assert(closed == closed_before + 1, "a reopened buffer should emit only one Closed notification")

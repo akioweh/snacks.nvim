@@ -197,8 +197,6 @@ for group in pairs(links) do
 end
 Snacks.util.set_hl(links, { prefix = "SnacksDashboard", default = true })
 
-local id = 0
-
 ---@class snacks.dashboard.Opts: snacks.dashboard.Config
 ---@field buf? number the buffer to use. If not provided, a new buffer will be created
 ---@field win? number the window to use. If not provided, a new floating window will be created
@@ -225,8 +223,7 @@ function M.open(opts)
   self.buf = self.buf == 0 and vim.api.nvim_get_current_buf() or self.buf
   self.win = self.opts.win or Snacks.win({ style = "dashboard", buf = self.buf, enter = true }).win --[[@as number]]
   self.win = self.win == 0 and vim.api.nvim_get_current_win() or self.win
-  id = id + 1
-  self.augroup = vim.api.nvim_create_augroup("snacks_dashboard_" .. id, { clear = true })
+  self.augroup = vim.api.nvim_create_augroup("snacks_dashboard_" .. self.buf, { clear = true })
   self:init()
   self:update()
   self.fire("Opened")
