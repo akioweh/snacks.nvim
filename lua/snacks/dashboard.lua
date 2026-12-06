@@ -197,6 +197,8 @@ for group in pairs(links) do
 end
 Snacks.util.set_hl(links, { prefix = "SnacksDashboard", default = true })
 
+local id = 0
+
 ---@class snacks.dashboard.Opts: snacks.dashboard.Config
 ---@field buf? number the buffer to use. If not provided, a new buffer will be created
 ---@field win? number the window to use. If not provided, a new floating window will be created
@@ -211,7 +213,7 @@ Snacks.util.set_hl(links, { prefix = "SnacksDashboard", default = true })
 ---@field col? number
 ---@field panes? snacks.dashboard.Item[][]
 ---@field lines? string[]
----@field augroup integer
+---@field augroup? integer
 local D = {}
 
 ---@param opts? snacks.dashboard.Opts
@@ -223,7 +225,8 @@ function M.open(opts)
   self.buf = self.buf == 0 and vim.api.nvim_get_current_buf() or self.buf
   self.win = self.opts.win or Snacks.win({ style = "dashboard", buf = self.buf, enter = true }).win --[[@as number]]
   self.win = self.win == 0 and vim.api.nvim_get_current_win() or self.win
-  self.augroup = vim.api.nvim_create_augroup("snacks_dashboard", { clear = true })
+  id = id + 1
+  self.augroup = vim.api.nvim_create_augroup("snacks_dashboard_" .. id, { clear = true })
   self:init()
   self:update()
   self.fire("Opened")
@@ -256,12 +259,17 @@ function D:init()
     end,
   })
   vim.api.nvim_create_autocmd({ "BufWipeout", "BufDelete" }, {
+    group = self.augroup,
     buffer = self.buf,
     callback = function()
-      self.fire("Closed")
-      if self.augroup then
-        pcall(vim.api.nvim_del_augroup_by_id, self.augroup)
+      local group = self.augroup
+      if group then
         self.augroup = nil
+        local ok, err = pcall(self.fire, "Closed", group)
+        pcall(vim.api.nvim_del_augroup_by_id, group)
+        if not ok then
+          error(err, 0)
+        end
       end
     end,
   })
@@ -546,15 +554,31 @@ function D:padding(item)
   return item.padding and (type(item.padding) == "table" and item.padding or { item.padding, 0 }) or { 0, 0 }
 end
 
-function D.fire(event)
-  vim.api.nvim_exec_autocmds("User", { pattern = "SnacksDashboard" .. event, modeline = false })
+---@param event string
+---@param group? integer
+function D.fire(event, group)
+  vim.api.nvim_exec_autocmds("User", {
+    pattern = "SnacksDashboard" .. event,
+    modeline = false,
+    data = group and { dashboard_augroup = group } or nil,
+  })
 end
 
----@param event string|string[]
----@param cb fun()
----@param group? string|integer
+---@param event string
+---@param cb fun(ev: vim.api.keyset.create_autocmd.callback_args): boolean?
+---@param group? integer
 function D.on(event, cb, group)
-  return vim.api.nvim_create_autocmd("User", { pattern = "SnacksDashboard" .. event, callback = cb, group = group })
+  return vim.api.nvim_create_autocmd("User", {
+    pattern = "SnacksDashboard" .. event,
+    group = group,
+    callback = function(ev)
+      -- Keep public User events visible without running another dashboard's handlers.
+      local owner = type(ev.data) == "table" and ev.data.dashboard_augroup
+      if not owner or not group or owner == group then
+        return cb(ev)
+      end
+    end,
+  })
 end
 
 ---@param pos {[1]:number, [2]:number}
@@ -700,10 +724,10 @@ function D:keys()
 end
 
 function D:update()
-  if not (self.buf and vim.api.nvim_buf_is_valid(self.buf)) then
+  if not (self.augroup and vim.api.nvim_buf_is_valid(self.buf)) then
     return
   end
-  self.fire("UpdatePre")
+  self.fire("UpdatePre", self.augroup)
   self._size = self:size()
 
   self.items = self:resolve(self.opts.sections)
@@ -738,8 +762,9 @@ function D:update()
     end
     vim.api.nvim_win_set_cursor(self.win, last)
   end
+  vim.api.nvim_clear_autocmds({ group = self.augroup, event = "CursorMoved", buffer = self.buf })
   vim.api.nvim_create_autocmd("CursorMoved", {
-    group = vim.api.nvim_create_augroup("snacks_dashboard_cursor", { clear = true }),
+    group = self.augroup,
     buffer = self.buf,
     callback = update_cursor,
   })
