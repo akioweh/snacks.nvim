@@ -48,3 +48,24 @@ check_cursor(second)
 
 vim.api.nvim_buf_delete(second.buf, { force = true })
 assert(closed == 2 and second_closed == 1, "expected one Closed notification for the second dashboard")
+
+local split_dashboard = open()
+local original_win = split_dashboard.win
+vim.cmd.vsplit()
+local surviving_win = vim.api.nvim_get_current_win()
+vim.cmd.vsplit()
+open() -- Keep another dashboard focused so WinEnter has not repaired the old window yet.
+vim.api.nvim_win_close(original_win, true)
+assert(split_dashboard.win == original_win and not vim.api.nvim_win_is_valid(original_win))
+assert(vim.api.nvim_win_get_buf(surviving_win) == split_dashboard.buf)
+
+vim.v.errmsg = ""
+vim.api.nvim_exec_autocmds("WinResized", { modeline = false })
+local resize_error = vim.v.errmsg
+vim.v.errmsg = ""
+dashboard.update()
+local update_error = vim.v.errmsg
+assert(resize_error == "" and update_error == "", resize_error .. "\n" .. update_error)
+
+vim.api.nvim_set_current_win(surviving_win)
+assert(split_dashboard.win == surviving_win, "WinEnter did not rebind the dashboard window")

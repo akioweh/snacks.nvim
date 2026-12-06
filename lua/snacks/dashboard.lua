@@ -252,8 +252,8 @@ function D:init()
   vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
     group = self.augroup,
     callback = function()
-      -- only re-render if the size has changed
-      if not vim.deep_equal(self._size, self:size()) then
+      -- The buffer can outlive its window until WinEnter rebinds it.
+      if self.win and vim.api.nvim_win_is_valid(self.win) and not vim.deep_equal(self._size, self:size()) then
         self:update()
       end
     end,
@@ -724,7 +724,8 @@ function D:keys()
 end
 
 function D:update()
-  if not (self.augroup and vim.api.nvim_buf_is_valid(self.buf)) then
+  local win = self.win
+  if not (self.augroup and vim.api.nvim_buf_is_valid(self.buf) and win and vim.api.nvim_win_is_valid(win)) then
     return
   end
   self.fire("UpdatePre", self.augroup)
