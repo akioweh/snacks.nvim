@@ -1,5 +1,15 @@
 local M = {}
 
+-- Embedded runtime modules report names like "vim/_core/defaults", but real relative files take precedence.
+---@param source string
+local function lua_file(source)
+  if not source:find("^vim/") or vim.fn.filereadable(source) == 1 then
+    return source
+  end
+  source = vim.env.VIMRUNTIME .. "/lua/" .. source
+  return source:find("%.lua$") and source or source .. ".lua"
+end
+
 ---@class snacks.picker.history.Config: snacks.picker.Config
 ---@field name string
 
@@ -134,7 +144,7 @@ function M.autocmds()
     if au.callback then
       local info = debug.getinfo(au.callback, "S")
       if info.what == "Lua" then
-        item.file = info.source:sub(2)
+        item.file = lua_file(info.source:sub(2))
         item.pos = { info.linedefined, 0 }
         item.preview = "file"
       end
@@ -248,7 +258,7 @@ function M.keymaps(opts, ctx)
         item.info = info
         if info.what == "Lua" then
           local source = info.source:sub(2)
-          item.file = source:gsub("^vim/", vim.env.VIMRUNTIME .. "/lua/vim/")
+          item.file = lua_file(source)
           if source:find("^vim/") and info.linedefined == 0 then
             item.search = "/vim\\.keymap\\.set.*['\"]" .. km.lhs
           else
@@ -368,7 +378,8 @@ function M.tags(opts, ctx)
       text = tag.name,
       name = tag.name,
       file = tag.filename,
-      search = tag.cmd,
+      -- tag patterns are meant to be searched with 'magic' off, like `:tag` does
+      search = (tag.cmd:gsub("^([/?])", "%1\\M")),
       kind = tag.kind,
       lsp_kind = lsp_kinds[tag.kind] or "Text",
     }

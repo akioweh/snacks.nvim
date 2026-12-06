@@ -93,7 +93,7 @@ function M.get_repo(remote, opts)
   for _, pattern in ipairs(opts.remote_patterns) do
     ret = ret:gsub(pattern[1], pattern[2]) --[[@as string]]
   end
-  return ret:find("https://") == 1 and ret or ("https://%s"):format(ret)
+  return ret:find("https?://") == 1 and ret or ("https://%s"):format(ret)
 end
 
 ---@param repo string
@@ -122,7 +122,7 @@ local function system(cmd, err)
   local proc = vim.fn.system(cmd)
   if vim.v.shell_error ~= 0 then
     Snacks.notify.error({ err, proc }, { title = "Git Browse" })
-    error("__ignore__")
+    error("__ignore__", 0)
   end
   return vim.split(vim.trim(proc), "\n")
 end

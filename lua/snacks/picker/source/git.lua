@@ -134,14 +134,20 @@ function M.log(opts, ctx)
   end
 
   local file ---@type string?
+  if opts.current_line or opts.current_file then
+    local buf = ctx.filter.current_buf
+    file = vim.api.nvim_buf_get_name(buf)
+    if file == "" or vim.bo[buf].buftype ~= "" then
+      Snacks.notify.warn("Current buffer has no file")
+      return function() end
+    end
+  end
   if opts.current_line then
     local cursor = vim.api.nvim_win_get_cursor(ctx.filter.current_win)
-    file = vim.api.nvim_buf_get_name(ctx.filter.current_buf)
     local line = cursor[1]
     args[#args + 1] = "-L"
     args[#args + 1] = line .. ",+1:" .. file
   elseif opts.current_file then
-    file = vim.api.nvim_buf_get_name(ctx.filter.current_buf)
     if opts.follow then
       args[#args + 1] = "--follow"
     end
@@ -173,14 +179,14 @@ function M.log(opts, ctx)
           "--follow",
           "--name-status",
           "--pretty=format:''",
-          "--diff-filter=R",
+          "--diff-filter=RC",
           "--",
           file,
           opts
         ),
       }, ctx)(function(item)
         for _, text in ipairs(vim.split(item.text, "\0")) do
-          if text:find("^R%d%d%d$") then
+          if text:find("^[RC]%d%d%d$") then
             is_rename = true
           elseif is_rename then
             is_rename = false
@@ -219,7 +225,8 @@ end
 ---@param opts snacks.picker.git.status.Config
 ---@type snacks.picker.finder
 function M.status(opts, ctx)
-  local args = M.git("status", "-uall", "--porcelain=v1", "-z", { args = { "--no-pager" } }, opts)
+  local args =
+    M.git("status", "-uall", "--porcelain=v1", "-z", { args = { "--no-pager", "--no-optional-locks" } }, opts)
   if opts.ignored then
     table.insert(args, "--ignored=matching")
   end

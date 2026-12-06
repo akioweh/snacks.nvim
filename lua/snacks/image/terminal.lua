@@ -256,7 +256,7 @@ function M._detect(cb)
     -- Workaround: Query tmux directly for the terminal name instead of sending escape sequences.
     -- See: https://github.com/folke/snacks.nvim/issues/2332
     local ok, out = pcall(vim.fn.system, { "tmux", "show", "-g", "extended-keys" })
-    if ok and vim.trim(out):find(" on$") then
+    if ok and (vim.trim(out):find(" on$") or vim.trim(out):find(" always$")) then
       ok, out = pcall(vim.fn.system, { "tmux", "display-message", "-p", "#{client_termname}" })
       if ok then
         ret.terminal = vim.trim(out):gsub("^xterm%-", "")
@@ -268,7 +268,7 @@ function M._detect(cb)
   local id = vim.api.nvim_create_autocmd("TermResponse", {
     group = vim.api.nvim_create_augroup("image.terminal.detect", { clear = true }),
     callback = function(ev)
-      local data = ev.data.sequence ---@type string
+      local data = ev.data.sequence or ev.data ---@type string
       local term, version = data:match("P>|(%S+)%s*(.*)")
       if not (term and version) then
         return

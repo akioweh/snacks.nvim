@@ -32,19 +32,20 @@ local function count1()
   return vim.fn.mode():sub(1, 1) == "i" and 1 or vim.v.count1
 end
 
-function M.jump(picker, _, action)
+---@param target? snacks.picker.Item
+function M.jump(picker, _, action, target)
   ---@cast action snacks.picker.jump.Action
   -- if we're still in insert mode, stop it and schedule
   -- it to prevent issues with cursor position
   if vim.fn.mode():sub(1, 1) == "i" then
     vim.cmd.stopinsert()
     vim.schedule(function()
-      M.jump(picker, _, action)
+      M.jump(picker, _, action, target)
     end)
     return
   end
 
-  local items = picker:selected({ fallback = true })
+  local items = target and { target } or picker:selected({ fallback = true })
 
   if picker.opts.jump.close then
     picker:close()
@@ -146,7 +147,8 @@ function M.jump(picker, _, action)
     pos = picker.matcher:bufpos(vim.api.nvim_get_current_buf(), item) or pos
   end
   if pos and pos[1] > 0 then
-    vim.api.nvim_win_set_cursor(win, { pos[1], pos[2] })
+    local last_line = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
+    vim.api.nvim_win_set_cursor(win, { math.min(pos[1], last_line), pos[2] })
     vim.cmd("norm! zzzv")
   elseif item.search then
     vim.cmd(item.search)

@@ -228,7 +228,7 @@ end
 function M.langs()
   local queries = vim.api.nvim_get_runtime_file("queries/*/images.scm", true)
   return vim.tbl_map(function(q)
-    return q:match("queries/(.-)/images%.scm")
+    return vim.fs.normalize(q, { expand_env = false }):match("queries/(.-)/images%.scm")
   end, queries)
 end
 

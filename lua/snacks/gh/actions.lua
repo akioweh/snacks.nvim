@@ -102,6 +102,14 @@ M.actions.gh_open = {
     if ctx.picker then
       return Snacks.picker.actions.jump(ctx.picker, item, ctx.action)
     end
+    if ctx.main then
+      for _, picker in ipairs(Snacks.picker.get()) do
+        if picker.preview.win.win == ctx.main then
+          picker:focus("preview")
+          return Snacks.picker.actions.jump(picker, nil, ctx.action, item)
+        end
+      end
+    end
   end,
 }
 
@@ -452,7 +460,7 @@ M.actions.gh_start_review = {
     M.run(item, {
       api = {
         endpoint = "/repos/{repo}/pulls/{number}/reviews",
-        input = { commit_id = item.headRefOid },
+        input = item.headRefOid and { commit_id = item.headRefOid } or vim.empty_dict(),
       },
       success = "Started pending review for PR #{number}",
     }, ctx)
