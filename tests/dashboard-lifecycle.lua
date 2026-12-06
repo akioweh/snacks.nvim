@@ -48,3 +48,42 @@ check_cursor(second)
 
 vim.api.nvim_buf_delete(second.buf, { force = true })
 assert(closed == 2 and second_closed == 1, "expected one Closed notification for the second dashboard")
+
+local split_dashboard = open()
+local original_win = split_dashboard.win
+vim.cmd.vsplit()
+local surviving_win = vim.api.nvim_get_current_win()
+vim.cmd.vsplit()
+open() -- Keep another dashboard focused so WinEnter has not repaired the old window yet.
+vim.api.nvim_win_close(original_win, true)
+assert(split_dashboard.win == original_win and not vim.api.nvim_win_is_valid(original_win))
+assert(vim.api.nvim_win_get_buf(surviving_win) == split_dashboard.buf)
+
+vim.v.errmsg = ""
+vim.api.nvim_exec_autocmds("WinResized", { modeline = false })
+local resize_error = vim.v.errmsg
+vim.v.errmsg = ""
+dashboard.update()
+local update_error = vim.v.errmsg
+assert(resize_error == "" and update_error == "", resize_error .. "\n" .. update_error)
+
+vim.api.nvim_set_current_win(surviving_win)
+assert(split_dashboard.win == surviving_win, "WinEnter did not rebind the dashboard window")
+
+local previous = open()
+local previous_updates, reopened_updates = 0, 0
+previous.on("UpdatePre", function()
+  previous_updates = previous_updates + 1
+end, previous.augroup)
+local reopened = dashboard.open({ buf = previous.buf, win = 0, sections = { { text = "reopened" } } })
+reopened.on("UpdatePre", function()
+  reopened_updates = reopened_updates + 1
+end, reopened.augroup)
+dashboard.update()
+assert(previous_updates == 0 and reopened_updates == 1, "only the latest open should handle updates for the buffer")
+
+local closed_before = closed
+vim.v.errmsg = ""
+vim.api.nvim_buf_delete(reopened.buf, { force = true })
+assert(vim.v.errmsg == "", vim.v.errmsg)
+assert(closed == closed_before + 1, "a reopened buffer should emit only one Closed notification")
