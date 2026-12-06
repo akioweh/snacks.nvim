@@ -213,7 +213,12 @@ function M.actions.explorer_add(picker)
     end
     vim.fn.mkdir(dir, "p")
     if is_file then
-      local _f = io.open(path, "w"); if _f then _f:close() end
+      local file, err = io.open(path, "w")
+      if not file then
+        Snacks.notify.error("Failed to create `" .. path .. "`:\n- " .. err)
+        return
+      end
+      file:close()
     end
     Tree:open(dir)
     Tree:refresh(dir)
