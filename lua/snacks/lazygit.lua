@@ -140,16 +140,8 @@ local function get_color(v)
   return color
 end
 
---- Whether the builtin TUI is attached to a terminal that can receive escape
---- sequences, checked at call time since UIs can attach and detach over a
---- session. This is the same check Neovim core uses before emitting escape
---- sequences (`runtime/lua/vim/_defaults.lua`). With a GUI frontend (Neovide,
---- neovim-qt, any `--embed` client) stdout is the msgpack-RPC channel instead,
---- so writing to it corrupts the protocol stream.
+-- Match Neovim's builtin TUI check before writing terminal escapes directly.
 local function tui_attached()
-  if vim.fn.has("nvim-0.10") == 0 then
-    return true -- `stdout_tty` is only reported on 0.10+, keep the old behavior
-  end
   for _, ui in ipairs(vim.api.nvim_list_uis()) do
     if ui.chan == 1 and ui.stdout_tty then
       return true
