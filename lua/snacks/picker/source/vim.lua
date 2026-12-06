@@ -1,9 +1,9 @@
 local M = {}
 
--- Embedded runtime modules report sources like "vim/_core/defaults" (no path, no ".lua")
+-- Embedded runtime modules report names like "vim/_core/defaults", but real relative files take precedence.
 ---@param source string
 local function lua_file(source)
-  if not source:find("^vim/") then
+  if not source:find("^vim/") or vim.fn.filereadable(source) == 1 then
     return source
   end
   source = vim.env.VIMRUNTIME .. "/lua/" .. source
